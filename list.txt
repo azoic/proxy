@@ -516,11 +516,11 @@
 ||js.org
 ||openai.com
 ||oaistatic.com
-||chatgpt.com
 ||gravatar.com
 ||amd.com
 ||flaticon.com
 
+#||chatgpt.com
 #||sstatic.net
 #||freepik.com
 #||googleapis.com
