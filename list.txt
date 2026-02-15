@@ -519,6 +519,7 @@
 ||gravatar.com
 ||amd.com
 ||flaticon.com
+||aistudio.google.com
 
 #||chatgpt.com
 #||sstatic.net
