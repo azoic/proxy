@@ -139,7 +139,6 @@
 ||photodune.net
 ||videohive.net
 ||balena.io
-||laravel.com
 ||salesforce.com
 ||expo.io
 ||expo.dev
