@@ -53,7 +53,7 @@ jobs:
           # ۴. تولید فایل PAC برای SwitchyOmega (proxy.pac)
           with open("proxy.pac", "w", encoding="utf-8") as f:
               f.write("function FindProxyForURL(url, host) {\n")
-              f.write('  var proxy = "PROXY 127.0.0.1:7890"; // پورت پروکسی خود را اینجا تغییر دهید\n')
+              f.write('  var proxy = "SOCKS5 127.0.0.1:10808"; \n')
               f.write("  if (\n")
               for i, domain in enumerate(sorted_domains):
                   # اضافه کردن نقطه به ابتدای دامنه برای تطابق صحیح زیردامنه‌ها در dnsDomainIs
