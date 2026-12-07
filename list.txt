@@ -519,6 +519,7 @@
 ||amd.com
 ||flaticon.com
 ||aistudio.google.com
+||gstatic.com
 
 #||chatgpt.com
 #||sstatic.net
@@ -534,7 +535,6 @@
 #||githubusercontent.com
 #||githubassets.com
 #||accounts.google.com
-#||gstatic.com
 #||superuser.com
 #||fontawesome.com
 #||freenom.com
