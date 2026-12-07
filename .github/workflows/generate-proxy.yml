@@ -1,0 +1,76 @@
+name: Generate Merged List and PAC
+
+on:
+  push:
+    branches:
+      - master
+    paths:
+      - 'list.txt' # فقط با تغییر list.txt اجرا می‌شود (جلوگیری از حلقه بی‌نهایت)
+  workflow_dispatch: # امکان اجرای دستی از تب Actions
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: master
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Download external list and generate files
+        run: |
+          # دانلود لیست خارجی
+          curl -sL "https://raw.githubusercontent.com/armanlife/iran-blocked-domains/main/data/ir-blocked" -o external.txt
+
+          # اجرای اسکریپت پایتون برای پردازش و تولید هر دو فایل
+          python3 << 'EOF'
+          import urllib.request
+
+          # ۱. خواندن داده‌ها
+          with open("external.txt", "r", encoding="utf-8") as f:
+              ext_lines = f.readlines()
+
+          try:
+              with open("list.txt", "r", encoding="utf-8") as f:
+                  local_lines = f.readlines()
+          except FileNotFoundError:
+              local_lines = []
+
+          # ۲. پاک‌سازی و حذف تکراری‌ها
+          domains = set()
+          for line in ext_lines + local_lines:
+              line = line.strip().lower().lstrip('|*.').strip()
+              if line and not line.startswith(('#', '!', '[')):
+                  domains.add(line)
+
+          sorted_domains = sorted(list(domains))
+
+          # ۳. تولید فایل متنی نهایی (merged-list.txt)
+          with open("merged-list.txt", "w", encoding="utf-8") as f:
+              f.write("\n".join(sorted_domains))
+
+          # ۴. تولید فایل PAC برای SwitchyOmega (proxy.pac)
+          with open("proxy.pac", "w", encoding="utf-8") as f:
+              f.write("function FindProxyForURL(url, host) {\n")
+              f.write('  var proxy = "PROXY 127.0.0.1:7890"; // پورت پروکسی خود را اینجا تغییر دهید\n')
+              f.write("  if (\n")
+              for i, domain in enumerate(sorted_domains):
+                  # اضافه کردن نقطه به ابتدای دامنه برای تطابق صحیح زیردامنه‌ها در dnsDomainIs
+                  clean_domain = domain if domain.startswith('.') else f".{domain}"
+                  comma = " ||" if i < len(sorted_domains) - 1 else ""
+                  f.write(f'    dnsDomainIs(host, "{clean_domain}"){comma}\n')
+              f.write("  ) {\n")
+              f.write("    return proxy;\n")
+              f.write("  }\n")
+              f.write('  return "DIRECT";\n')
+              f.write("}\n")
+          EOF
+
+      - name: Commit and push changes
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add merged-list.txt proxy.pac
+          git commit -m "chore: auto-update merged-list.txt and proxy.pac" || echo "No changes to commit"
+          git push
