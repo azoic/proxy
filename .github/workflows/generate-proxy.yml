@@ -1,11 +1,11 @@
-name: Generate PAC
+name: Generate Merged List and PAC
 
 on:
   push:
     branches:
       - master
     paths:
-      - '*.txt' # Triggers on any .txt file change
+      - '*.txt' # Triggers on any .txt file change in the root directory
   workflow_dispatch: # Allows manual execution
 
 # Grant write permissions to allow the action to push changes
@@ -26,9 +26,13 @@ jobs:
         run: |
           python3 << 'EOF'
           import glob
+          import os
 
-          # Find all .txt files in the root directory, excluding the output files
-          txt_files = [f for f in glob.glob("*.txt") if f not in ["merged-list.txt", "proxy.pac"]]
+          # Create the output directory if it doesn't exist
+          os.makedirs("dist", exist_ok=True)
+
+          # Find all .txt files in the root directory only
+          txt_files = glob.glob("*.txt")
 
           domains = set()
           for file_path in txt_files:
@@ -46,12 +50,13 @@ jobs:
           # Sort domains alphabetically
           sorted_domains = sorted(list(domains))
 
-          # 1. Generate merged-list.txt
-          with open("merged-list.txt", "w", encoding="utf-8") as f:
-              f.write("\n".join(sorted_domains))
+          # 1. Generate merged-list.txt in AutoProxy format (with || prefix)
+          with open("dist/merged-list.txt", "w", encoding="utf-8") as f:
+              for domain in sorted_domains:
+                  f.write(f"||{domain}\n")
 
           # 2. Generate proxy.pac for SwitchyOmega
-          with open("proxy.pac", "w", encoding="utf-8") as f:
+          with open("dist/proxy.pac", "w", encoding="utf-8") as f:
               f.write("function FindProxyForURL(url, host) {\n")
               f.write('  var proxy = "SOCKS5 127.0.0.1:10808";\n')
               f.write("  if (\n")
@@ -65,17 +70,19 @@ jobs:
               f.write("  }\n")
               f.write('  return "DIRECT";\n')
               f.write("}\n")
+
+          print(f"Generated files in dist/: {len(sorted_domains)} domains processed")
           EOF
 
       - name: Commit and push changes
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add merged-list.txt proxy.pac
+          git add dist/merged-list.txt dist/proxy.pac
           
           if git diff --staged --quiet; then
             echo "No changes to commit"
           else
-            git commit -m "chore: auto-update merged-list.txt and proxy.pac"
+            git commit -m "chore: auto-update dist/merged-list.txt and dist/proxy.pac"
             git push origin master
           fi
