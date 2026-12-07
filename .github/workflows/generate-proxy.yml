@@ -1,14 +1,14 @@
-name: Generate Merged List and PAC
+name: Generate PAC
 
 on:
   push:
     branches:
       - master
     paths:
-      - 'list.txt'
-  workflow_dispatch:
+      - '*.txt' # Triggers on any .txt file change
+  workflow_dispatch: # Allows manual execution
 
-# ⬇️ این بخش مجوز نوشتن در ریپو را به اکشن می‌دهد
+# Grant write permissions to allow the action to push changes
 permissions:
   contents: write
 
@@ -22,38 +22,41 @@ jobs:
           ref: master
           token: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Download external list and generate files
+      - name: Merge local files and generate outputs
         run: |
-          curl -sL "https://raw.githubusercontent.com/armanlife/iran-blocked-domains/main/data/ir-blocked" -o external.txt
-
           python3 << 'EOF'
-          import urllib.request
+          import glob
 
-          with open("external.txt", "r", encoding="utf-8") as f:
-              ext_lines = f.readlines()
-
-          try:
-              with open("list.txt", "r", encoding="utf-8") as f:
-                  local_lines = f.readlines()
-          except FileNotFoundError:
-              local_lines = []
+          # Find all .txt files in the root directory, excluding the output files
+          txt_files = [f for f in glob.glob("*.txt") if f not in ["merged-list.txt", "proxy.pac"]]
 
           domains = set()
-          for line in ext_lines + local_lines:
-              line = line.strip().lower().lstrip('|*.').strip()
-              if line and not line.startswith(('#', '!', '[')):
-                  domains.add(line)
+          for file_path in txt_files:
+              try:
+                  with open(file_path, "r", encoding="utf-8") as f:
+                      for line in f:
+                          # Clean the line: lowercase, remove leading '|', '*', '.'
+                          clean_line = line.strip().lower().lstrip('|*.').strip()
+                          # Ignore comments and empty lines
+                          if clean_line and not clean_line.startswith(('#', '!', '[')):
+                              domains.add(clean_line)
+              except Exception as e:
+                  print(f"Error reading {file_path}: {e}")
 
+          # Sort domains alphabetically
           sorted_domains = sorted(list(domains))
 
+          # 1. Generate merged-list.txt
           with open("merged-list.txt", "w", encoding="utf-8") as f:
               f.write("\n".join(sorted_domains))
 
+          # 2. Generate proxy.pac for SwitchyOmega
           with open("proxy.pac", "w", encoding="utf-8") as f:
               f.write("function FindProxyForURL(url, host) {\n")
-              f.write('  var proxy = "PROXY 127.0.0.1:7890";\n')
+              f.write('  var proxy = "SOCKS5 127.0.0.1:10808";\n')
               f.write("  if (\n")
               for i, domain in enumerate(sorted_domains):
+                  # Ensure domain starts with a dot for proper subdomain matching
                   clean_domain = domain if domain.startswith('.') else f".{domain}"
                   comma = " ||" if i < len(sorted_domains) - 1 else ""
                   f.write(f'    dnsDomainIs(host, "{clean_domain}"){comma}\n')
@@ -70,7 +73,6 @@ jobs:
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add merged-list.txt proxy.pac
           
-          # اگر تغییری وجود داشت کامیت کن، در غیر این صورت رد شو
           if git diff --staged --quiet; then
             echo "No changes to commit"
           else
